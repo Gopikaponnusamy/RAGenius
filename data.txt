@@ -1,0 +1,4 @@
+RAG stands for Retrieval Augmented Generation.
+Machine learning is a subset of artificial intelligence.
+Deep learning uses neural networks.
+Python is widely used for AI and machine learning.

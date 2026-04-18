@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>RAGenius</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="app">
+
+    <!-- 🔥 Sidebar -->
+    <div class="sidebar">
+
+        <!-- Header with + -->
+        <div class="sidebar-header">
+            <h2>🤖 RAGenius</h2>
+            <button class="new-chat-icon" onclick="createChat()">+</button>
+        </div>
+
+        <p class="tagline">Your AI Assistant</p>
+
+        <!-- Chat List -->
+        <div id="chat-list"></div>
+
+    </div>
+
+    <!-- 🔥 Chat Section -->
+    <div class="chat-section">
+
+        <div class="header">💬 RAGenius Chat</div>
+
+        <div id="chat-box"></div>
+
+        <!-- Input -->
+        <div class="input-area">
+
+            <input type="file" id="fileInput" hidden onchange="uploadFile()">
+
+            <!-- Upload -->
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">+</button>
+
+            <input 
+                type="text" 
+                id="user-input" 
+                placeholder="Ask anything..." 
+                onkeypress="handleEnter(event)"
+            >
+
+            <button onclick="sendMessage()">Send</button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+let chats = {};
+let currentChat = null;
+
+// Create Chat
+function createChat(){
+    let id = "Chat " + (Object.keys(chats).length + 1);
+    chats[id] = [];
+    currentChat = id;
+    renderChats();
+    loadChat();
+}
+
+// Render Chats
+function renderChats(){
+    let list = document.getElementById("chat-list");
+    list.innerHTML = "";
+
+    for(let id in chats){
+        list.innerHTML += `
+        <div class="chat-item">
+            <span onclick="switchChat('${id}')">${id}</span>
+            <button onclick="deleteChat('${id}')">x</button>
+        </div>`;
+    }
+}
+
+// Switch
+function switchChat(id){
+    currentChat = id;
+    loadChat();
+}
+
+// Delete
+function deleteChat(id){
+    delete chats[id];
+    currentChat = null;
+    document.getElementById("chat-box").innerHTML = "";
+    renderChats();
+}
+
+// Load
+function loadChat(){
+    let box = document.getElementById("chat-box");
+    box.innerHTML = "";
+
+    if(!currentChat) return;
+
+    chats[currentChat].forEach(msg=>{
+        box.innerHTML += msg;
+    });
+}
+
+// Send
+function sendMessage(){
+    let input = document.getElementById("user-input");
+    let msg = input.value;
+
+    if(!msg || !currentChat) return;
+
+    let chatBox = document.getElementById("chat-box");
+
+    let userHTML = `
+    <div class="message user">
+        <div class="bubble">${msg}</div>
+    </div>`;
+
+    chats[currentChat].push(userHTML);
+    chatBox.innerHTML += userHTML;
+
+    let typingId = "t"+Date.now();
+
+    chatBox.innerHTML += `
+    <div id="${typingId}" class="message bot">
+        <div class="bubble typing">
+            <span></span><span></span><span></span>
+        </div>
+    </div>`;
+
+    fetch("/chat",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({message:msg})
+    })
+    .then(res=>res.json())
+    .then(data=>{
+        document.getElementById(typingId).remove();
+
+        let botHTML = `
+        <div class="message bot">
+            <div class="bubble">${data.reply}</div>
+        </div>`;
+
+        chats[currentChat].push(botHTML);
+        chatBox.innerHTML += botHTML;
+
+        chatBox.scrollTop = chatBox.scrollHeight;
+    });
+
+    input.value="";
+}
+
+// Upload
+function uploadFile(){
+    let file = document.getElementById("fileInput").files[0];
+
+    let fd = new FormData();
+    fd.append("file", file);
+
+    fetch("/upload", {method:"POST", body:fd})
+    .then(res=>res.json())
+    .then(data=>{
+        let chatBox = document.getElementById("chat-box");
+
+        chatBox.innerHTML += `
+        <div class="message bot">
+            <div class="bubble">${data.message}</div>
+        </div>`;
+    });
+}
+
+// Enter
+function handleEnter(e){
+    if(e.key === "Enter"){
+        sendMessage();
+    }
+}
+
+// Init
+createChat();
+</script>
+
+</body>
+</html>
